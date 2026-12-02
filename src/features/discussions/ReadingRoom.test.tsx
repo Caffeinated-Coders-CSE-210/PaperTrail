@@ -78,9 +78,9 @@ test('validates before writing and retains the same draft/attempt on failure, th
   expect(input).toHaveProperty('value', '')
   expect(prepare).toHaveBeenCalledTimes(1)
   expect(prepare).toHaveBeenCalledWith(paperRef, post.text)
-  await user.click(screen.getByRole('button', { name: 'Refresh posts' })) // Index has not caught up yet.
+  await user.click(screen.getByRole('button', { name: 'Refresh discussion' })) // Index has not caught up yet.
   expect(screen.getAllByRole('article')).toHaveLength(1)
-  await user.click(screen.getByRole('button', { name: 'Refresh posts' }))
+  await user.click(screen.getByRole('button', { name: 'Refresh discussion' }))
   expect(screen.getAllByRole('article')).toHaveLength(1)
 })
 
@@ -128,7 +128,7 @@ test('automatic loading survives StrictMode cleanup and refresh fetches the firs
   expect(screen.queryByText('No discussion posts yet.')).toBeNull()
   await screen.findByRole('article')
   expect(screen.queryByRole('button', { name: 'Load discussion' })).toBeNull()
-  await userEvent.click(screen.getByRole('button', { name: 'Refresh posts' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Refresh discussion' }))
   expect(list).toHaveBeenLastCalledWith(paperRef, undefined, expect.any(AbortSignal))
   expect(screen.getAllByRole('article')).toHaveLength(1)
 })

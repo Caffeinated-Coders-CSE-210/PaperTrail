@@ -8,6 +8,7 @@
 
 .reading-room h2 { margin: 0 0 0.4rem; }
 .reading-room h3 { margin: 0; font-size: 1.05rem; }
+.reading-room h4 { margin: 0; font-size: 1rem; }
 .reading-room p { margin: 0.5rem 0; }
 .reading-room .reading-room__intro { margin-bottom: 1.25rem; }
 .reading-room form { margin-bottom: 1.75rem; }
@@ -73,6 +74,10 @@
 .reading-room__post-meta { font-size: 0.85rem; color: #586963; }
 .reading-room__author { font-weight: 600; color: #213b34; }
 .reading-room .reading-room__text { margin: 0.5rem 0 0; white-space: pre-wrap; }
+.reading-room .reading-room__replies-toggle { margin-top: 0.65rem; }
+.reading-room__replies { margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--rule); }
+.reading-room__replies form { margin: 1.25rem 0 0; }
+.reading-room__replies .reading-room__post { padding: 0.75rem; background: #fff; }
 
 @media (max-width: 30rem) {
   .reading-room__post { padding: 0.75rem; }
