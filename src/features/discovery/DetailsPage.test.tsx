@@ -9,6 +9,9 @@ import type { PaperService } from './service'
 // Reader behavior is covered by DetailsPage.reader.test.tsx and reader tests.
 vi.mock('../reader/PdfReader', () => ({ PdfReader: () => null }))
 
+// Discussion performs a public read on mount; keep this suite independent of the network.
+vi.mock('../community/discovery', () => ({ listPaperRecords: async () => ({ records: [], failedUris: [] }) }))
+
 vi.mock('../auth/AuthProvider', () => ({ useAuth: () => ({ identity: null, pending: null }) }))
 
 afterEach(cleanup)
@@ -39,6 +42,7 @@ test('loads metadata from a direct details URL and links back to Browse', async 
   }
   expect(screen.getByRole('link', { name: 'Back to Browse' }).getAttribute('href')).toBe('/search')
   expect(screen.getByText('Full-text link unavailable')).toBeTruthy()
+  expect(screen.getByRole('region', { name: 'Reading Room' })).toBeTruthy()
   expect(screen.queryByRole('link', { name: 'Read full text' })).toBeNull()
 })
 

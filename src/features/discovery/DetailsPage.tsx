@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import type { Paper, PaperId } from '../../shared/paper'
 import { PaperReaders } from '../community/PaperReaders'
+import { AccountReadingRoom } from '../discussions/AccountReadingRoom'
 import { LikeButton } from '../likes/LikeButton'
 import { BookmarkButton } from '../bookmarks/BookmarkButton'
 import { openAlexPaperService } from './openalex'
@@ -63,6 +64,7 @@ export function DetailsPage({ service = openAlexPaperService }: { service?: Pape
           <BookmarkButton paper={paper} />
           <SharePaper key={`share-${paper.id}`} title={paper.title} url={paperLink(paper.url, paper.doi, `https://openalex.org/${paper.id}`)} />
           <PdfReader pdfUrl={paper.pdfUrl} title={paper.title} sourceUrl={paper.url} />
+          <AccountReadingRoom paperRef={{ source: 'openalex', id: paper.id }} />
         </>
       )}
       <Link to="/search">Back to Browse</Link>

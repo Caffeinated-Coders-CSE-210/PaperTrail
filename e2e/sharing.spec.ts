@@ -10,7 +10,7 @@ test('edits a paper post, handles missing scope and shows the confirmed Bluesky 
     export const browserAuth = { onSessionEnded: () => () => {}, restoreSession: async () => ({ did: '${did}', handle: 'reader.test' }),
       getFetchHandler: () => (path, init) => fetch('https://pds.test' + path, init) }` }))
   await page.route('https://api.openalex.org/works/W7', route => route.fulfill({ json: { id: url, title: 'Shared research' } }))
-  await page.route('https://constellation.microcosm.blue/**', route => route.fulfill({ json: { total: 0 } }))
+  await page.route('https://constellation.microcosm.blue/**', route => route.fulfill({ json: { total: 0, records: [] } }))
   await page.route('https://pds.test/**', route => {
     if (route.request().method() === 'GET') return route.fulfill({ status: 400, json: { error: 'RecordNotFound' } })
     const data = route.request().postDataJSON()
