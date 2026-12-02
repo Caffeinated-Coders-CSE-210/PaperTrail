@@ -5,7 +5,7 @@
     "main": {
       "type": "record",
       "key": "any",
-      "description": "A public top-level discussion post about an OpenAlex work or PaperTrail publication. Repository ownership identifies the author.",
+      "description": "A public discussion entry. Subject is a canonical paper URI for a top-level post, or the full AT URI of a top-level discussion post for a reply. Repository ownership identifies the author.",
       "record": {
         "type": "object",
         "required": ["subject", "text", "createdAt"],

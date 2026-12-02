@@ -65,8 +65,13 @@ export async function readCatalog(task: CatalogRequest, signal?: AbortSignal): P
 
 /** Read a page of public records with a string .subject pointing to this exact paper. */
 export async function listPaperRecords(ref: PaperRef, collection: string, cursor?: string, signal?: AbortSignal) {
-  if (!isValidNsid(collection)) throw new Error('Invalid collection.')
   const subject = ref.source === 'openalex' ? likeSubject(ref.id) : publicationUri(ref)
+  return listSubjectRecords(subject, collection, cursor, signal)
+}
+
+/** Read public backlinks to one exact target; callers validate their domain's target. */
+export async function listSubjectRecords(subject: string, collection: string, cursor?: string, signal?: AbortSignal) {
+  if (!isValidNsid(collection)) throw new Error('Invalid collection.')
   const url = new URL('https://constellation.microcosm.blue/xrpc/blue.microcosm.links.getBacklinks')
   url.search = new URLSearchParams({ subject, source: collection + ':subject', limit: '10' }).toString()
   if (cursor) url.searchParams.set('cursor', cursor)

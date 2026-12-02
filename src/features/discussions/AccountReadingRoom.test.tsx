@@ -6,7 +6,10 @@ import { AccountReadingRoom } from './AccountReadingRoom'
 
 const auth = vi.hoisted(() => ({ identity: null as Identity | null, fetchHandler: null as FetchHandler | null, pending: null as string | null }))
 // Discussion performs a public read on mount; keep this suite independent of the network.
-vi.mock('../community/discovery', () => ({ listPaperRecords: async () => ({ records: [], failedUris: [] }) }))
+vi.mock('../community/discovery', () => ({
+  listPaperRecords: async () => ({ records: [], failedUris: [] }),
+  listSubjectRecords: async () => ({ records: [], failedUris: [] }),
+}))
 
 vi.mock('../auth/AuthProvider', () => ({ useAuth: () => auth }))
 afterEach(() => { cleanup(); auth.identity = null; auth.fetchHandler = null; auth.pending = null })
