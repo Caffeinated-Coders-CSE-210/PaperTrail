@@ -14,7 +14,7 @@ export function LikeButton({ paperId }: { paperId: PaperId }) {
   const likes = usePaperLikes(paperId)
   if (!likes) return null
 
-  const { count, liked, pending, failure, toggle, retry } = likes
+  const { count, countRetrying, liked, pending, failure, toggle, retry, retryCount } = likes
   const countText = count === 'error'
     ? 'Likes unavailable'
     : count === 'loading' ? 'Loading likes…' : formatLikes(count)
@@ -33,6 +33,19 @@ export function LikeButton({ paperId }: { paperId: PaperId }) {
         </button>
       )}
       <span className="likes-count">{countText}</span>
+      {/* The like-state alert's Retry also retries the count, so only one Retry shows. */}
+      {count === 'error' && liked !== 'error' ? (
+        <button
+          type="button"
+          className="likes-retry"
+          aria-label="Retry like count"
+          aria-busy={countRetrying}
+          disabled={countRetrying}
+          onClick={retryCount}
+        >
+          {countRetrying ? 'Retrying…' : 'Retry'}
+        </button>
+      ) : null}
       {liked === 'signed-out' ? (
         <span className="likes-hint"><Link to="/">Sign in</Link> to like this paper.</span>
       ) : null}
