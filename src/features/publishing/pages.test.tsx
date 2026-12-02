@@ -18,6 +18,9 @@ function service(overrides: Partial<PublicationService> = {}): PublicationServic
 }
 // jsdom lacks Blob.arrayBuffer; use its real FileReader rather than replacing uploaded Files.
 const arrayBufferDescriptor = Object.getOwnPropertyDescriptor(Blob.prototype, 'arrayBuffer')
+// Discussion performs a public read on mount; keep this suite independent of the network.
+vi.mock('../community/discovery', () => ({ listPaperRecords: async () => ({ records: [], failedUris: [] }) }))
+
 vi.mock('../auth/AuthProvider', () => ({ useAuth: () => ({ identity: null, pending: null }) }))
 
 beforeEach(() => {
@@ -56,6 +59,7 @@ test('publication details load by route, retain metadata when the PDF is unavail
   const getPublication = vi.fn(async () => publication)
   render(<MemoryRouter initialEntries={[`/publications/${encodeURIComponent(did)}/key-1`]}><Routes><Route path="publications/:repoDid/:rkey" element={<PublicationDetailsPage service={service({ getPublication, getPublicationPdf: async () => { throw new Error('PDF unavailable') } })} />} /></Routes></MemoryRouter>)
   expect(await screen.findByRole('heading', { level: 1, name: 'Published paper' })).toBeTruthy()
+  expect(screen.getByRole('region', { name: 'Reading Room' })).toBeTruthy()
   expect(getPublication).toHaveBeenCalledWith(publication.ref, expect.objectContaining({ signal: expect.any(AbortSignal) }))
   await userEvent.click(screen.getByRole('button', { name: 'Check PDF availability' }))
   expect(await screen.findByRole('alert')).toHaveProperty('textContent', expect.stringContaining('PDF unavailable'))

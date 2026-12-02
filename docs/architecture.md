@@ -64,7 +64,7 @@ The proposed design uses two storage mechanisms.
 
 Publishing (#37) stores public paper records and PDF blobs in the owner's PDS. Its reusable repository operations are available to later features; see [Publishing](publishing.md) for the implemented interfaces and PDF retrieval limits.
 
-Shared bookmarks (#34) and Reading Room posts (#31) remain planned integrations. They can build on the repository client while retaining their own record schemas and permission requirements. Existing private bookmarks stay in browser storage and are not migrated automatically.
+Reading Room posts (#31) reuse the repository client for account-bound writes and cross-user discovery for public reads. Each post in `app.papertrail.discussion.post` references one paper through its canonical string `subject`. A room is the collection of posts for that subject; there is no separately stored room. Both OpenAlex and publication details mount the same feature. See [Reading Room development](reading-room-development.md) for contracts, test-first evidence and integration limits. Existing private bookmarks are not migrated automatically.
 
 ## Cross-User Record Discovery
 
@@ -72,7 +72,7 @@ Since each user's public records are stored in their own PDS, we also need a way
 
 This is especially important for Reading Rooms. When users open a paper's Reading Room, they should be able to see posts and replies from other researchers discussing the same paper.
 
-We plan to investigate how to retrieve these records across users and whether an indexing service is needed. The exact approach has not been decided yet.
+`listPaperRecords` queries Constellation for candidate records, then reads and validates their current values from the owners' public PDSs. The first discussion page loads automatically with paper details; pagination, refresh and error recovery remain available. A successful write appears locally while the index catches up; full cross-user visibility depends on index coverage and delay. Replies remain separate work. See [Public record discovery](community-discovery.md).
 
 ## Backend Considerations
 

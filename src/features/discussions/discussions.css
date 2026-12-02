@@ -1,0 +1,80 @@
+.reading-room {
+  max-width: 48rem;
+  margin: 2rem auto;
+  padding-top: 1.5rem;
+  border-top: 1px solid var(--rule);
+  overflow-wrap: anywhere;
+}
+
+.reading-room h2 { margin: 0 0 0.4rem; }
+.reading-room h3 { margin: 0; font-size: 1.05rem; }
+.reading-room p { margin: 0.5rem 0; }
+.reading-room .reading-room__intro { margin-bottom: 1.25rem; }
+.reading-room form { margin-bottom: 1.75rem; }
+.reading-room .reading-room__muted { color: #586963; font-size: 0.85rem; }
+
+.reading-room__composer-heading,
+.reading-room__actions,
+.reading-room__submit,
+.reading-room__discussion-heading,
+.reading-room__post-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+}
+
+.reading-room__composer-heading,
+.reading-room__actions,
+.reading-room__discussion-heading { justify-content: space-between; }
+.reading-room__composer-heading { margin-bottom: 0.5rem; }
+.reading-room label { display: block; margin: 0; font-weight: 600; }
+.reading-room__actions { margin-top: 0.5rem; }
+.reading-room__submit { margin-left: auto; justify-content: flex-end; }
+.reading-room__discussion-heading { margin-bottom: 0.25rem; }
+
+.reading-room textarea {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  resize: vertical;
+  padding: 0.75rem;
+  font: inherit;
+  color: inherit;
+  background: white;
+  border: 1px solid #b8c3be;
+  border-radius: 0.4rem;
+}
+
+.reading-room button {
+  padding: 0.55rem 0.85rem;
+  min-height: 2.75rem;
+  font: inherit;
+  font-size: 0.9rem;
+  cursor: pointer;
+  border: 1px solid var(--rule);
+  border-radius: 0.4rem;
+  background: transparent;
+  color: var(--accent);
+}
+
+.reading-room .reading-room__primary { background: var(--accent); border-color: var(--accent); color: white; }
+.reading-room button:disabled { opacity: 0.55; cursor: default; }
+.reading-room button:focus-visible, .reading-room textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.reading-room [role='alert'] { color: #a11f28; }
+
+.reading-room__post {
+  margin-top: 0.75rem;
+  padding: 1rem;
+  border: 1px solid var(--rule);
+  border-radius: 0.5rem;
+}
+
+.reading-room__post-meta { font-size: 0.85rem; color: #586963; }
+.reading-room__author { font-weight: 600; color: #213b34; }
+.reading-room .reading-room__text { margin: 0.5rem 0 0; white-space: pre-wrap; }
+
+@media (max-width: 30rem) {
+  .reading-room__post { padding: 0.75rem; }
+  .reading-room__post-meta { align-items: flex-start; flex-direction: column; gap: 0.2rem; }
+}

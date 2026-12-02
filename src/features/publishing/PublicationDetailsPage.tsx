@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import type { PublicationRef } from '../../shared/paper'
 import { SharePaper } from '../sharing/SharePaper'
+import { AccountReadingRoom } from '../discussions/AccountReadingRoom'
 import { paperLink } from '../sharing/post'
 import { publicationPath, validatePublicationRef, type Publication } from './model'
 import { publicPublicationService, publicationErrorMessage, type PublicationService } from './service'
@@ -60,6 +61,7 @@ export function PublicationDetailsPage({ service = publicPublicationService, ref
       {pdfStatus && <p role="status">{pdfStatus}</p>}
       {pdfError && <p role="alert">{pdfError}</p>}
       <p>In-app reading for uploaded papers is planned in the next reading update.</p>
+      <AccountReadingRoom paperRef={publication.ref} />
     </>}
     <p><Link to="/publications">My publications</Link> · <Link to="/search">Back to Browse</Link></p>
   </section>

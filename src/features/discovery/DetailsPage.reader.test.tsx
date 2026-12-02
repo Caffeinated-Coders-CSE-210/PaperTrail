@@ -26,6 +26,9 @@ vi.mock('react-pdf', () => ({
   Page: ({ pageNumber }: { pageNumber: number }) => <p>PDF page {pageNumber}</p>,
 }))
 
+// Discussion performs a public read on mount; keep this suite independent of the network.
+vi.mock('../community/discovery', () => ({ listPaperRecords: async () => ({ records: [], failedUris: [] }) }))
+
 vi.mock('../auth/AuthProvider', () => ({ useAuth: () => ({ identity: null, pending: null }) }))
 
 beforeEach(() => {

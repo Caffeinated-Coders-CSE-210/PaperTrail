@@ -62,7 +62,7 @@ async function mockServices(page: Page) {
 
   await page.route('https://constellation.microcosm.blue/**', (route) => route.fulfill({
     contentType: 'application/json',
-    body: JSON.stringify({ total: 0 }),
+    body: JSON.stringify({ total: 0, records: [] }),
   }))
 }
 

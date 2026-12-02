@@ -62,6 +62,8 @@ See [AGENTS.md](AGENTS.md) for service contracts, component conventions, and sha
 
 Browse also links to public papers from other PaperTrail accounts. See [Community discovery](docs/community-discovery.md) for publisher lookup and paper-specific records.
 
+Both kinds of paper detail pages include a **Reading Room**. Public posts load automatically. Use **Refresh posts** to check again, or sign in and choose **Post publicly** to contribute. Existing sessions need renewed discussion permission; deployments must regenerate OAuth metadata. See [Reading Room development and verification](docs/reading-room-development.md) for the test-first record and current limits.
+
 ## End-to-end tests
 
 Install the Playwright browser once with `npx playwright install chromium`, then
