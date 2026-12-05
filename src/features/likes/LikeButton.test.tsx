@@ -414,3 +414,286 @@ test('loads once, likes once, and switches accounts under StrictMode', async () 
   expect(second.hasLiked).toHaveBeenCalledTimes(1)
   expect(screen.getByText('3 likes')).toBeTruthy()
 })
+
+function retryCountButton() {
+  return screen.getByRole('button', { name: 'Retry like count' }) as HTMLButtonElement
+}
+
+test('a failed count can be retried even when the like state loaded', async () => {
+  const countLikes = vi.fn()
+    .mockRejectedValueOnce(new Error('offline'))
+    .mockResolvedValueOnce(5)
+  const { user } = setup({ counter: { countLikes }, store: fakeStore({ hasLiked: vi.fn(async () => true) }) })
+  expect(await screen.findByText('Likes unavailable')).toBeTruthy()
+  await waitFor(() => expect(likeButton().getAttribute('aria-pressed')).toBe('true'))
+  await user.click(retryCountButton())
+  expect(await screen.findByText('5 likes')).toBeTruthy()
+  expect(countLikes).toHaveBeenCalledTimes(2)
+  expect(likeButton().getAttribute('aria-pressed')).toBe('true')
+  expect(likeButton().disabled).toBe(false)
+  expect(screen.queryByRole('button', { name: 'Retry like count' })).toBeNull()
+})
+
+test('signed-out users can retry a failed count', async () => {
+  const countLikes = vi.fn()
+    .mockRejectedValueOnce(new Error('offline'))
+    .mockResolvedValueOnce(2)
+  const { user } = setup({ store: null, counter: { countLikes } })
+  await screen.findByText('Likes unavailable')
+  await user.click(retryCountButton())
+  expect(await screen.findByText('2 likes')).toBeTruthy()
+})
+
+test('the count stays unavailable while a retry is in flight and repeated loads do not duplicate it', async () => {
+  const retried = deferred<number>()
+  const countLikes = vi.fn()
+    .mockRejectedValueOnce(new Error('offline'))
+    .mockImplementationOnce(() => retried.promise)
+  const { user, rerender } = setup({ counter: { countLikes } })
+  await screen.findByText('Likes unavailable')
+  await user.click(retryCountButton())
+  expect(countLikes).toHaveBeenCalledTimes(2)
+  expect(screen.getByText('Likes unavailable')).toBeTruthy()
+  expect(retryCountButton().disabled).toBe(true)
+  expect(retryCountButton().getAttribute('aria-busy')).toBe('true')
+  // A card mounting for the same paper loads it again while the retry is in flight.
+  rerender({ withCount: true })
+  expect(countLikes).toHaveBeenCalledTimes(2)
+  await act(async () => retried.resolve(4))
+  expect(screen.getAllByText('4 likes')).toHaveLength(2)
+})
+
+test('a retry that fails again re-enables the count retry', async () => {
+  const countLikes = vi.fn(async () => { throw new Error('offline') })
+  const { user } = setup({ counter: { countLikes } })
+  await screen.findByText('Likes unavailable')
+  await user.click(retryCountButton())
+  await waitFor(() => expect(retryCountButton().disabled).toBe(false))
+  expect(countLikes).toHaveBeenCalledTimes(2)
+})
+
+test('retrying the like-state lookup also retries a failed count', async () => {
+  const countLikes = vi.fn().mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce(1)
+  const hasLiked = vi.fn().mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce(true)
+  const { user } = setup({ counter: { countLikes }, store: fakeStore({ hasLiked }) })
+  await screen.findByText('Likes unavailable')
+  const alertRetry = await screen.findByRole('button', { name: 'Retry' })
+  // The alert's Retry recovers both, so the count Retry stays hidden while the alert shows.
+  expect(screen.queryByRole('button', { name: 'Retry like count' })).toBeNull()
+  await user.click(alertRetry)
+  await waitFor(() => expect(likeButton().getAttribute('aria-pressed')).toBe('true'))
+  expect(await screen.findByText('1 like')).toBeTruthy()
+  expect(countLikes).toHaveBeenCalledTimes(2)
+  expect(hasLiked).toHaveBeenCalledTimes(2)
+})
+
+test('a later load re-requests a failed count without clicking Retry', async () => {
+  const countLikes = vi.fn().mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce(7)
+  const { rerender } = setup({ counter: { countLikes } })
+  await screen.findByText('Likes unavailable')
+  // A card for the same paper mounts and loads it again.
+  rerender({ withCount: true })
+  expect(await screen.findAllByText('7 likes')).toHaveLength(2)
+  expect(countLikes).toHaveBeenCalledTimes(2)
+})
+
+test('a retried count that already includes a like made since is not counted twice', async () => {
+  const countLikes = vi.fn().mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce(4)
+  const includesLike = vi.fn(async () => true)
+  const { user } = setup({ counter: { countLikes, includesLike }, store: { ...fakeStore(), did: 'did:plc:reader' } })
+  await screen.findByText('Likes unavailable')
+  await waitFor(() => expect(likeButton().disabled).toBe(false))
+  await user.click(likeButton())
+  await waitFor(() => expect(likeButton().disabled).toBe(false))
+
+  await user.click(retryCountButton())
+  expect(await screen.findByText('4 likes')).toBeTruthy()
+  expect(includesLike).toHaveBeenCalledWith('W123', 'did:plc:reader')
+  // Later changes still apply on top of the reconciled count.
+  await user.click(likeButton())
+  await waitFor(() => expect(likeButton().disabled).toBe(false))
+  expect(screen.getByText('3 likes')).toBeTruthy()
+})
+
+test('a retried count the index has not caught up with keeps the session’s like', async () => {
+  const countLikes = vi.fn().mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce(3)
+  const includesLike = vi.fn(async () => false)
+  const { user } = setup({ counter: { countLikes, includesLike }, store: { ...fakeStore(), did: 'did:plc:reader' } })
+  await screen.findByText('Likes unavailable')
+  await waitFor(() => expect(likeButton().disabled).toBe(false))
+  await user.click(likeButton())
+  await waitFor(() => expect(likeButton().disabled).toBe(false))
+
+  await user.click(retryCountButton())
+  expect(await screen.findByText('4 likes')).toBeTruthy()
+})
+
+test('a retried count that already excludes an unlike made since is not reduced twice', async () => {
+  const countLikes = vi.fn().mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce(2)
+  const includesLike = vi.fn(async () => false)
+  const store = { ...fakeStore({ hasLiked: vi.fn(async () => true) }), did: 'did:plc:reader' }
+  const { user } = setup({ counter: { countLikes, includesLike }, store })
+  await screen.findByText('Likes unavailable')
+  await waitFor(() => expect(likeButton().getAttribute('aria-pressed')).toBe('true'))
+  await user.click(likeButton())
+  await waitFor(() => expect(likeButton().getAttribute('aria-pressed')).toBe('false'))
+
+  await user.click(retryCountButton())
+  expect(await screen.findByText('2 likes')).toBeTruthy()
+})
+
+test('a failed index check keeps the session’s change on the retried count', async () => {
+  const countLikes = vi.fn().mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce(3)
+  const includesLike = vi.fn(async () => { throw new Error('offline') })
+  const { user } = setup({ counter: { countLikes, includesLike }, store: { ...fakeStore(), did: 'did:plc:reader' } })
+  await screen.findByText('Likes unavailable')
+  await waitFor(() => expect(likeButton().disabled).toBe(false))
+  await user.click(likeButton())
+  await waitFor(() => expect(likeButton().disabled).toBe(false))
+
+  await user.click(retryCountButton())
+  expect(await screen.findByText('4 likes')).toBeTruthy()
+})
+
+test('a like that overlaps a retried count keeps the session’s change instead of a mismatched index answer', async () => {
+  const count = deferred<number>()
+  const write = deferred()
+  const countLikes = vi.fn().mockRejectedValueOnce(new Error('offline')).mockImplementationOnce(() => count.promise)
+  // The index check answers before the like lands; the count arrives after it was indexed.
+  const includesLike = vi.fn(async () => false)
+  const store = { ...fakeStore({ like: vi.fn(() => write.promise) }), did: 'did:plc:reader' }
+  const { user } = setup({ counter: { countLikes, includesLike }, store })
+  await screen.findByText('Likes unavailable')
+  await waitFor(() => expect(likeButton().disabled).toBe(false))
+
+  await user.click(retryCountButton())
+  expect(includesLike).toHaveBeenCalledTimes(1)
+  await user.click(likeButton())
+  await act(async () => write.resolve())
+  // The index now has the like, but the earlier check said it did not.
+  includesLike.mockResolvedValue(true)
+  countLikes.mockResolvedValueOnce(4)
+  await act(async () => count.resolve(4))
+  expect(await screen.findByText('4 likes')).toBeTruthy()
+  expect(countLikes).toHaveBeenCalledTimes(3)
+})
+
+test('a count that arrives while an overlapping like is saving is checked again once it is saved', async () => {
+  const write = deferred()
+  const countLikes = vi.fn().mockRejectedValueOnce(new Error('offline')).mockResolvedValue(4)
+  const includesLike = vi.fn(async () => false)
+  const store = { ...fakeStore({ like: vi.fn(() => write.promise) }), did: 'did:plc:reader' }
+  const { user } = setup({ counter: { countLikes, includesLike }, store })
+  await screen.findByText('Likes unavailable')
+  await waitFor(() => expect(likeButton().disabled).toBe(false))
+
+  await user.click(likeButton())
+  await user.click(retryCountButton())
+  await act(async () => {})
+  // The count is held back rather than shown with a baseline that may be wrong.
+  expect(screen.getByText('Likes unavailable')).toBeTruthy()
+  expect(screen.queryByText('5 likes')).toBeNull()
+  includesLike.mockResolvedValue(true)
+  await act(async () => write.resolve())
+  expect(await screen.findByText('4 likes')).toBeTruthy()
+  expect(countLikes).toHaveBeenCalledTimes(3)
+})
+
+test('a like already saving when the count is retried is checked again even if it lands first', async () => {
+  const write = deferred()
+  const count = deferred<number>()
+  const countLikes = vi.fn()
+    .mockRejectedValueOnce(new Error('offline'))
+    .mockImplementationOnce(() => count.promise)
+    .mockResolvedValue(4)
+  const includesLike = vi.fn(async () => true)
+  const store = { ...fakeStore({ like: vi.fn(() => write.promise) }), did: 'did:plc:reader' }
+  const { user } = setup({ counter: { countLikes, includesLike }, store })
+  await screen.findByText('Likes unavailable')
+  await waitFor(() => expect(likeButton().disabled).toBe(false))
+
+  await user.click(likeButton())
+  await user.click(retryCountButton())
+  expect(includesLike).not.toHaveBeenCalled()
+  await act(async () => write.resolve())
+  await act(async () => count.resolve(4))
+  expect(await screen.findByText('4 likes')).toBeTruthy()
+  expect(countLikes).toHaveBeenCalledTimes(3)
+  // Only the request made after the like was saved checks the index, before and after its count.
+  expect(includesLike).toHaveBeenCalledTimes(2)
+})
+
+test('a like indexed while the retried count is requested is checked again', async () => {
+  const countLikes = vi.fn().mockRejectedValueOnce(new Error('offline')).mockResolvedValue(4)
+  // The like reaches the index between the first check and the count.
+  const includesLike = vi.fn().mockResolvedValueOnce(false).mockResolvedValue(true)
+  const { user } = setup({ counter: { countLikes, includesLike }, store: { ...fakeStore(), did: 'did:plc:reader' } })
+  await screen.findByText('Likes unavailable')
+  await waitFor(() => expect(likeButton().disabled).toBe(false))
+  await user.click(likeButton())
+  await waitFor(() => expect(likeButton().disabled).toBe(false))
+
+  await user.click(retryCountButton())
+  expect(await screen.findByText('4 likes')).toBeTruthy()
+  expect(countLikes).toHaveBeenCalledTimes(3)
+  expect(includesLike).toHaveBeenCalledTimes(4)
+})
+
+test('a count that fails its second index check is shown with the session’s change', async () => {
+  const countLikes = vi.fn().mockRejectedValueOnce(new Error('offline')).mockResolvedValue(3)
+  const includesLike = vi.fn().mockResolvedValueOnce(false).mockRejectedValue(new Error('offline'))
+  const { user } = setup({ counter: { countLikes, includesLike }, store: { ...fakeStore(), did: 'did:plc:reader' } })
+  await screen.findByText('Likes unavailable')
+  await waitFor(() => expect(likeButton().disabled).toBe(false))
+  await user.click(likeButton())
+  await waitFor(() => expect(likeButton().disabled).toBe(false))
+
+  await user.click(retryCountButton())
+  expect(await screen.findByText('4 likes')).toBeTruthy()
+  expect(countLikes).toHaveBeenCalledTimes(2)
+})
+
+test('a retried count still in flight when the account switches is requested again for the new account', async () => {
+  const count = deferred<number>()
+  const countLikes = vi.fn()
+    .mockRejectedValueOnce(new Error('offline'))
+    .mockImplementationOnce(() => count.promise)
+    .mockResolvedValue(4)
+  const includesLike = vi.fn(async (_id: PaperId, did: string) => did === 'did:plc:second')
+  const counter = { countLikes, includesLike }
+  const first = { ...fakeStore(), did: 'did:plc:first' }
+  const second = { ...fakeStore({ hasLiked: vi.fn(async () => true) }), did: 'did:plc:second' }
+  const { rerender, user } = setup({ counter, store: first })
+  await screen.findByText('Likes unavailable')
+  await waitFor(() => expect(likeButton().disabled).toBe(false))
+  await user.click(retryCountButton())
+
+  rerender({ counter, store: second })
+  await waitFor(() => expect(likeButton().getAttribute('aria-pressed')).toBe('true'))
+  await act(async () => count.resolve(4))
+  // The new account's like is in the index, so it is not added again.
+  expect(await screen.findByText('4 likes')).toBeTruthy()
+  expect(countLikes).toHaveBeenCalledTimes(3)
+  expect(includesLike).toHaveBeenCalledWith('W123', 'did:plc:second')
+})
+
+test('a count retried after switching accounts checks the new account', async () => {
+  const countLikes = vi.fn().mockRejectedValue(new Error('offline'))
+  const includesLike = vi.fn(async () => false)
+  const counter = { countLikes, includesLike }
+  const first = { ...fakeStore(), did: 'did:plc:first' }
+  const second = { ...fakeStore({ hasLiked: vi.fn(async () => true) }), did: 'did:plc:second' }
+  const { rerender, user } = setup({ counter, store: first })
+  await screen.findByText('Likes unavailable')
+  await waitFor(() => expect(likeButton().disabled).toBe(false))
+
+  rerender({ counter, store: second })
+  await waitFor(() => expect(likeButton().getAttribute('aria-pressed')).toBe('true'))
+  includesLike.mockClear()
+  countLikes.mockResolvedValueOnce(3)
+  await user.click(retryCountButton())
+  // The new account's like is not indexed yet, so it is added to the count.
+  expect(await screen.findByText('4 likes')).toBeTruthy()
+  expect(includesLike).toHaveBeenCalledWith('W123', 'did:plc:second')
+  expect(includesLike).not.toHaveBeenCalledWith('W123', 'did:plc:first')
+})

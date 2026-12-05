@@ -47,6 +47,22 @@ test('a failed or malformed count rejects', async () => {
   await assert.rejects(createConstellationCounter(async () => { throw new TypeError('Failed to fetch') }).countLikes(paperId))
 })
 
+test('checks whether the count includes the account’s like', async () => {
+  let requested
+  const counter = createConstellationCounter(async (url) => {
+    requested = new URL(url)
+    return json({ total: Number(requested.searchParams.get('did') === did), records: [] })
+  })
+  assert.equal(await counter.includesLike(paperId, did), true)
+  assert.equal(requested.pathname, '/xrpc/blue.microcosm.links.getBacklinks')
+  assert.equal(requested.searchParams.get('subject'), 'https://openalex.org/W2741809807')
+  assert.equal(requested.searchParams.get('source'), 'app.papertrail.like:subject')
+  assert.equal(requested.searchParams.get('limit'), '1')
+  assert.equal(await counter.includesLike(paperId, 'did:plc:someoneelse'), false)
+  await assert.rejects(createConstellationCounter(async () => json({}, 503)).includesLike(paperId, did))
+  await assert.rejects(createConstellationCounter(async () => json({ records: [] })).includesLike(paperId, did))
+})
+
 test('a paper nobody liked has a count of zero', async () => {
   assert.equal(await createConstellationCounter(async () => json({ total: 0 })).countLikes(paperId), 0)
 })

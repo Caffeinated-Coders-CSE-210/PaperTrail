@@ -21,6 +21,19 @@ export function createConstellationCounter(fetchFn: typeof fetch = (...args) => 
       }
       return total
     },
+    async includesLike(id: PaperId, did: string) {
+      const url = new URL('/xrpc/blue.microcosm.links.getBacklinks', CONSTELLATION_API_URL)
+      url.searchParams.set('subject', likeSubject(id))
+      url.searchParams.set('source', `${LIKE_COLLECTION}:subject`)
+      url.searchParams.set('did', did)
+      url.searchParams.set('limit', '1')
+
+      const response = await fetchFn(url)
+      if (!response.ok) throw new Error(`Constellation request failed (${response.status})`)
+      const data: { total?: unknown } = await response.json()
+      if (typeof data.total !== 'number') throw new Error('Unexpected response from Constellation')
+      return data.total > 0
+    },
   }
 }
 
