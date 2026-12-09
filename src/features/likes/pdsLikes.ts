@@ -24,6 +24,7 @@ export function createPdsLikeStore(did: string, fetchHandler: FetchHandler): Lik
   }
 
   return {
+    did,
     async hasLiked(id) {
       const params = new URLSearchParams({ repo: did, collection: LIKE_COLLECTION, rkey: id })
       const response = await fetchHandler(`/xrpc/com.atproto.repo.getRecord?${params}`)
