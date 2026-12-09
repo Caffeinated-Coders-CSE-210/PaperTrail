@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { listPaperRecords } from './discovery.ts'
+import { listPaperRecords, listSubjectRecords } from './discovery.ts'
 
 const collection = 'app.papertrail.like'
 const a = 'did:plc:aaaaaaaaaaaaaaaaaaaaaaaa'
@@ -39,4 +39,32 @@ test('hydrates current records, checks subjects and preserves partial failures f
   assert.deepEqual(page.failedUris, [`at://${b}/${collection}/offline`])
   assert.equal(page.cursor, 'second')
   assert.equal(reads.filter(key => key === 'one').length, 1)
+})
+
+test('the same collection separates paper posts and parent-specific replies, retaining each cursor', async t => {
+  const posts = 'app.papertrail.discussion.post'
+  const paper = { source: 'openalex', id: 'W123' }
+  const parent = `at://${a}/${posts}/same-key`
+  const otherParent = `at://${b}/${posts}/same-key`
+  const subjects = new Map([['root', 'https://openalex.org/W123'], ['reply', parent], ['other-reply', otherParent]])
+  t.mock.method(globalThis, 'fetch', async (input, init) => {
+    const url = new URL(input)
+    assert.equal(init.credentials, 'omit')
+    if (url.host === 'constellation.microcosm.blue') {
+      assert.equal(url.searchParams.get('source'), posts + ':subject')
+      assert.equal(url.searchParams.get('cursor'), 'page-1')
+      // Include a stale/misdirected candidate to exercise PDS-side verification too.
+      return Response.json({ records: [...subjects.keys()].map(rkey => ({ did: a, collection: posts, rkey })), cursor: 'page-2' })
+    }
+    if (url.host === 'plc.directory') return Response.json({ id: a, service: [{ id: '#atproto_pds', type: 'AtprotoPersonalDataServer', serviceEndpoint: 'https://pds.example' }] })
+    const key = url.searchParams.get('rkey')
+    return Response.json({ uri: `at://${a}/${posts}/${key}`, cid, value: { $type: posts, subject: subjects.get(key) } })
+  })
+  const root = await listPaperRecords(paper, posts, 'page-1')
+  const replies = await listSubjectRecords(parent, posts, 'page-1')
+  const otherReplies = await listSubjectRecords(otherParent, posts, 'page-1')
+  assert.deepEqual(root.records.map(row => row.value.subject), ['https://openalex.org/W123'])
+  assert.deepEqual(replies.records.map(row => row.value.subject), [parent])
+  assert.deepEqual(otherReplies.records.map(row => row.value.subject), [otherParent])
+  for (const page of [root, replies, otherReplies]) assert.equal(page.cursor, 'page-2')
 })

@@ -1,8 +1,7 @@
-import type { PaperRef } from '../../shared/paper.ts'
 import type { FetchHandler } from '../auth/session.ts'
-import { listPaperRecords } from '../community/discovery.ts'
-import { createRepositoryClient, PdsError } from '../repository/client.ts'
-import { parsePost, postRecord, POST_COLLECTION, type DiscussionPost } from './model.ts'
+import { listSubjectRecords } from '../community/discovery.ts'
+import { createPublicRepositoryClient, createRepositoryClient, PdsError, type RepositoryRecord } from '../repository/client.ts'
+import { parsePost, postIdentity, postSubject, postRecord, POST_COLLECTION, type DiscussionPost, type DiscussionTarget } from './model.ts'
 
 export interface DiscussionPage {
   posts: DiscussionPost[]
@@ -12,19 +11,26 @@ export interface DiscussionPage {
 }
 export interface PostAttempt { publish(signal?: AbortSignal): Promise<DiscussionPost> }
 export interface DiscussionService {
-  list(ref: PaperRef, cursor?: string, signal?: AbortSignal): Promise<DiscussionPage>
-  prepare(ref: PaperRef, text: string): PostAttempt
+  list(ref: DiscussionTarget, cursor?: string, signal?: AbortSignal): Promise<DiscussionPage>
+  prepare(ref: DiscussionTarget, text: string): PostAttempt
 }
 export type DiscussionSession = { did: string; fetchHandler: FetchHandler; isActive(): boolean }
 
+async function readParent(uri: string, signal?: AbortSignal): Promise<RepositoryRecord | null> {
+  const { did, rkey } = postIdentity(uri)
+  const client = await createPublicRepositoryClient(did, { signal })
+  return client.getRecord(POST_COLLECTION, rkey, { signal })
+}
+
 export function createDiscussionService(session: DiscussionSession | null, dependencies: {
-  read?: typeof listPaperRecords
+  read?: typeof listSubjectRecords
+  readParent?: typeof readParent
   newKey?: () => string
   now?: () => string
 } = {}): DiscussionService {
   return {
     async list(ref, cursor, signal) {
-      const page = await (dependencies.read ?? listPaperRecords)(ref, POST_COLLECTION, cursor, signal)
+      const page = await (dependencies.read ?? listSubjectRecords)(postSubject(ref), POST_COLLECTION, cursor, signal)
       const posts: DiscussionPost[] = []
       let skipped = 0
       for (const row of page.records) {
@@ -40,11 +46,22 @@ export function createDiscussionService(session: DiscussionSession | null, depen
       const repo = createRepositoryClient(account.did, account.fetchHandler)
       let pending: Promise<DiscussionPost> | undefined
       let result: DiscussionPost | undefined
+      let parentChecked = false
       function check(signal?: AbortSignal) {
         signal?.throwIfAborted()
         if (!account.isActive()) throw new PdsError('authentication', 'The posting account changed. Sign in again.')
       }
       async function run(signal?: AbortSignal) {
+        if (ref.source === 'post' && !parentChecked) {
+          const parent = await (dependencies.readParent ?? readParent)(ref.uri, signal)
+          check(signal)
+          if (!parent) throw new PdsError('invalid-record', 'The original post is no longer available. Your reply has not been sent.')
+          try {
+            if (parent.uri !== ref.uri) throw new Error('Different parent.')
+            parsePost(parent, ref.paper)
+          } catch { throw new PdsError('invalid-record', 'The original post is not a top-level post in this Reading Room. Your reply has not been sent.') }
+          parentChecked = true
+        }
         try {
           const identity = await repo.createRecord(POST_COLLECTION, key, record, { signal })
           check(signal)
@@ -73,8 +90,10 @@ export function createDiscussionService(session: DiscussionSession | null, depen
   }
 }
 
-export function discussionErrorMessage(error: unknown): string {
+export function discussionErrorMessage(error: unknown, isReply = false): string {
   if (error instanceof PdsError && error.code === 'permission') return 'PaperTrail needs permission to publish discussion posts. Copy your draft first. Sign out and sign in again.'
   if (error instanceof PdsError && error.code === 'authentication') return error.message
-  return 'The post could not be confirmed. Your draft is kept. Retry to check or save the same post.'
+  if (error instanceof PdsError && error.code === 'invalid-record') return error.message
+  const noun = isReply ? 'reply' : 'post'
+  return `The ${noun} could not be confirmed. Your draft is kept. Retry to check or save the same ${noun}.`
 }

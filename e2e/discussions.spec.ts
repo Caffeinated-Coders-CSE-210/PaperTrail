@@ -6,13 +6,14 @@ const collection = 'app.papertrail.discussion.post'
 const cid = 'bafkreibjfgx2gprinfvicegelk5kosd6y2frmqpqzwqkg7usac74l3t2v4'
 
 for (const source of ['openalex', 'publication'] as const) {
-  test(`${source}: two accounts share one room, survive a lost response and reload, and keep other papers separate`, async ({ context, page }) => {
+  test(`${source}: two accounts publish and reply, recover lost responses, reload and keep parents and papers separate`, async ({ context, page }) => {
     const errors: string[] = []
     const records = new Map<string, { uri: string; cid: string; value: { subject: string; text: string } }>()
     const path = source === 'openalex' ? '/papers/W123' : `/publications/${encodeURIComponent(alice)}/paper-1`
     const otherPath = source === 'openalex' ? '/papers/W999' : `/publications/${encodeURIComponent(alice)}/paper-2`
     const subject = source === 'openalex' ? 'https://openalex.org/W123' : `at://${alice}/app.papertrail.paper/paper-1`
     let indexed = false
+    let repliesIndexed = false
     let writes = 0
     let profileReads = 0
     await context.route('https://public.api.bsky.app/xrpc/app.bsky.actor.getProfile?**', route => {
@@ -29,8 +30,8 @@ for (const source of ['openalex', 'publication'] as const) {
       if (!url.pathname.endsWith('getBacklinks')) return route.fulfill({ json: { total: 0 } })
       expect(url.searchParams.get('source')).toBe(collection + ':subject')
       return route.fulfill({ json: { records: indexed ? [...records.values()]
-        .filter(row => row.value.subject === url.searchParams.get('subject'))
-        .map(row => ({ did: alice, collection, rkey: row.uri.split('/').pop() })) : [] } })
+        .filter(row => row.value.subject === url.searchParams.get('subject') && (row.value.subject === subject || repliesIndexed))
+        .map(row => ({ did: row.uri.split('/')[2], collection, rkey: row.uri.split('/').pop() })) : [] } })
     })
     await context.route('https://plc.directory/**', route => {
       const did = new URL(route.request().url()).pathname.slice(1)
@@ -42,11 +43,14 @@ for (const source of ['openalex', 'publication'] as const) {
       if (url.pathname.endsWith('createRecord')) {
         const data = request.postDataJSON()
         expect(data.collection).toBe(collection)
-        expect(data.repo).toBe(alice)
-        expect(data.record.subject).toBe(subject)
+        if (data.record.subject === subject) expect(data.repo).toBe(alice)
+        else {
+          expect(data.repo).toBe(bob)
+          expect(data.record.subject).toBe([...records.values()][0].uri)
+        }
         expect(request.headers().authorization).toBe('Bearer test-account')
         writes++
-        const row = { uri: `at://${alice}/${collection}/${data.rkey}`, cid, value: data.record }
+        const row = { uri: `at://${data.repo}/${collection}/${data.rkey}`, cid, value: data.record }
         records.set(row.uri, row)
         return route.abort('failed') // Committed; response lost. The app must recover by key.
       }
@@ -59,7 +63,7 @@ for (const source of ['openalex', 'publication'] as const) {
           pdf: { $type: 'blob', ref: { $link: cid }, mimeType: 'application/pdf', size: 24 } },
       } })
       const row = records.get(`at://${url.searchParams.get('repo')}/${requestedCollection}/${key}`)
-      if (indexed && requestedCollection === collection) expect(request.headers().authorization).toBeUndefined()
+      if (indexed && requestedCollection === collection && url.searchParams.get('repo') === alice) expect(request.headers().authorization).toBeUndefined()
       return route.fulfill(row ? { json: row } : { status: 400, json: { error: 'RecordNotFound' } })
     })
     async function signIn(browserPage: Page, did: string) {
@@ -80,7 +84,7 @@ for (const source of ['openalex', 'publication'] as const) {
     await room.getByRole('textbox', { name: 'Your post' }).fill('Does this result generalize?')
     await room.getByRole('button', { name: 'Post publicly' }).click()
     await expect(room.getByText('Post saved publicly.', { exact: true })).toBeVisible()
-    await room.getByRole('button', { name: 'Refresh posts' }).click()
+    await room.getByRole('button', { name: 'Refresh discussion' }).click()
     await expect(room.getByRole('article')).toHaveCount(1) // Index lag must not hide our confirmed post.
     await expect(room.getByRole('article')).toContainText('@alice.bsky.social')
     expect(profileReads).toBe(0) // Own handle is already known from authentication.
@@ -105,6 +109,47 @@ for (const source of ['openalex', 'publication'] as const) {
     await expect(otherRoom.getByRole('textbox')).toBeVisible()
     expect(await reader.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
     await reader.screenshot({ path: `/tmp/papertrail-31-${source}-mobile.png`, fullPage: true })
+    // Bob replies to Alice; the write commits but the response is lost again.
+    await otherRoom.getByRole('button', { name: 'Replies', exact: true }).click()
+    const replyThread = otherRoom.getByRole('region', { name: 'Replies', exact: true })
+    await expect(replyThread.getByText('No replies yet.')).toBeVisible()
+    await replyThread.getByRole('textbox', { name: 'Your reply' }).fill('Yes, on a second dataset.')
+    await replyThread.getByRole('button', { name: 'Reply publicly' }).click()
+    await expect(replyThread.getByText('Reply saved publicly.', { exact: true })).toBeVisible()
+    await expect(replyThread.getByRole('article')).toContainText('@bob.bsky.social')
+    await expect(otherRoom.getByRole('button', { name: /Refresh/ })).toHaveCount(1)
+    await otherRoom.getByRole('button', { name: 'Refresh discussion' }).click()
+    await expect(replyThread.getByRole('article')).toHaveCount(1)
+    expect(await replyThread.evaluate(thread => {
+      const reply = thread.querySelector('article')!
+      const composer = thread.querySelector('form')!
+      return Boolean(reply.compareDocumentPosition(composer) & Node.DOCUMENT_POSITION_FOLLOWING)
+    })).toBe(true)
+    expect(writes).toBe(2)
+
+    // Another author has a different top-level post with the identical record key.
+    const original = [...records.values()][0]
+    const twinUri = original.uri.replace(alice, bob)
+    records.set(twinUri, { ...original, uri: twinUri, value: { ...original.value, text: 'Another post' } })
+    repliesIndexed = true
+    await page.reload()
+    await expect(room.getByText('Another post', { exact: true })).toBeVisible()
+    await expect(room.getByText('Yes, on a second dataset.', { exact: true })).toHaveCount(0)
+    const originalArticle = room.getByRole('article').filter({ has: page.getByText('Does this result generalize?', { exact: true }) })
+    await originalArticle.getByRole('button', { name: 'Replies', exact: true }).click()
+    const savedReplies = originalArticle.getByRole('region', { name: 'Replies', exact: true })
+    await expect(savedReplies.getByRole('article')).toContainText('Yes, on a second dataset.')
+    await expect(savedReplies.getByRole('article')).toContainText('@bob.bsky.social')
+    const twin = room.getByRole('article').filter({ has: page.getByText('Another post', { exact: true }) })
+    await twin.getByRole('button', { name: 'Replies', exact: true }).click()
+    await expect(twin.getByText('No replies yet.')).toBeVisible()
+    await expect(twin.getByText('Yes, on a second dataset.')).toHaveCount(0)
+    await page.setViewportSize({ width: 1280, height: 900 })
+    await room.screenshot({ path: `/tmp/papertrail-32-${source}-desktop.png` })
+    await page.setViewportSize({ width: 320, height: 800 })
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+    await room.screenshot({ path: `/tmp/papertrail-32-${source}-mobile.png` })
+
     await reader.goto(otherPath)
     await expect(otherRoom.getByText('No discussion posts yet.')).toBeVisible()
     await expect(otherRoom.getByRole('article')).toHaveCount(0)

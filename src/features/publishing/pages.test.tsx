@@ -19,7 +19,10 @@ function service(overrides: Partial<PublicationService> = {}): PublicationServic
 // jsdom lacks Blob.arrayBuffer; use its real FileReader rather than replacing uploaded Files.
 const arrayBufferDescriptor = Object.getOwnPropertyDescriptor(Blob.prototype, 'arrayBuffer')
 // Discussion performs a public read on mount; keep this suite independent of the network.
-vi.mock('../community/discovery', () => ({ listPaperRecords: async () => ({ records: [], failedUris: [] }) }))
+vi.mock('../community/discovery', () => ({
+  listPaperRecords: async () => ({ records: [], failedUris: [] }),
+  listSubjectRecords: async () => ({ records: [], failedUris: [] }),
+}))
 vi.mock('../reader/PdfReader', () => ({ PdfReader: ({ title }: { title: string }) => <section aria-label={`PDF reader: ${title}`} /> }))
 vi.mock('../auth/AuthProvider', () => ({ useAuth: () => ({ identity: null, pending: null }) }))
 

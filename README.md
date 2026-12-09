@@ -64,6 +64,8 @@ Browse also links to public papers from other PaperTrail accounts. See [Communit
 
 Both kinds of paper detail pages include a **Reading Room**. Public posts load automatically. Use **Refresh posts** to check again, or sign in and choose **Post publicly** to contribute. Existing sessions need renewed discussion permission; deployments must regenerate OAuth metadata. See [Reading Room development and verification](docs/reading-room-development.md) for the test-first record and current limits.
 
+Choose **Replies** beneath a post to read or add a public reply. Replies use the same discussion permission, with separate drafts and refresh/pagination per thread. See [Reply development and verification](docs/replies-development.md) for the incremental test record and live-verification limits.
+
 ## End-to-end tests
 
 Install the Playwright browser once with `npx playwright install chromium`, then

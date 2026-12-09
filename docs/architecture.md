@@ -64,13 +64,13 @@ The proposed design uses two storage mechanisms.
 
 Publishing (#37) stores public paper records and PDF blobs in the owner's PDS. Its reusable repository operations are available to later features; see [Publishing](publishing.md) for the implemented interfaces and PDF retrieval limits.
 
-Reading Room posts (#31) reuse the repository client for account-bound writes and cross-user discovery for public reads. Each post in `app.papertrail.discussion.post` references one paper through its canonical string `subject`. A room is the collection of posts for that subject; there is no separately stored room. Both OpenAlex and publication details mount the same feature. See [Reading Room development](reading-room-development.md) for contracts, test-first evidence and integration limits. Existing private bookmarks are not migrated automatically.
+Reading Room posts (#31) and replies (#32) reuse the repository client for account-bound writes and cross-user discovery for public reads. Each entry in `app.papertrail.discussion.post` references its target through the canonical string `subject`: a paper URI for a top-level post, or a parent post's full AT URI for a reply. A room is the collection of posts for a paper subject; there is no separately stored room. Both OpenAlex and publication details mount the same feature. See [Reading Room development](reading-room-development.md) and [Reply development](replies-development.md) for contracts, test-first evidence and integration limits. Existing private bookmarks are not migrated automatically.
 
 ## Cross-User Record Discovery
 
 Community paper discovery uses the Bluesky relay's repository-by-collection listing, then validates current records from each publisher's resolved PDS. Paper-specific backlinks use Constellation and are verified against current repository records. See [Public record discovery](community-discovery.md) for pagination, partial failures and index limitations.
 
-Reading Rooms use `listPaperRecords` to query Constellation for candidate posts, then read and validate their current values from the owners' public PDSs. The first discussion page loads automatically with paper details; pagination, refresh and error recovery remain available. A successful post appears locally while the index catches up; full cross-user visibility depends on index coverage and delay. Replies remain separate work. See [Public record discovery](community-discovery.md).
+Reading Rooms use `listPaperRecords` and its underlying `listSubjectRecords` to query Constellation for candidate posts and replies, then read and validate their current values from the owners' public PDSs. The first discussion page loads automatically with paper details; replies load when a thread is first expanded. Each thread retains its own pagination, refresh and error recovery. A successful post appears locally while the index catches up; full cross-user visibility depends on index coverage and delay. See [Public record discovery](community-discovery.md).
 
 ## Backend Considerations
 
