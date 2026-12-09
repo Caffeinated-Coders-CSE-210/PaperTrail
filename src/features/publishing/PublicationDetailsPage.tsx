@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router'
 import type { PublicationRef } from '../../shared/paper'
 import { PdfReader } from '../reader/PdfReader'
 import { SharePaper } from '../sharing/SharePaper'
+import { AccountReadingRoom } from '../discussions/AccountReadingRoom'
 import { paperLink } from '../sharing/post'
 import { publicationPath, validatePublicationRef, type Publication } from './model'
 import { publicPublicationService, publicationErrorMessage, type PublicationService } from './service'
@@ -48,6 +49,7 @@ function PublicationDetails({ repoDid, rkey, service }: { repoDid: string; rkey:
         window.location.protocol === 'https:' ? new URL(publicationPath(publication.ref), window.location.origin).href : 'https://pdsls.dev/' + publication.uri)} />
       <h2>PDF</h2><p>PDF · {publication.pdf.blob.size.toLocaleString()} bytes</p>
       <PublicationPdf publication={publication} service={service} />
+      <AccountReadingRoom paperRef={publication.ref} />
     </>}
     <p><Link to="/publications">My publications</Link> · <Link to="/community">Back to community papers</Link></p>
   </section>

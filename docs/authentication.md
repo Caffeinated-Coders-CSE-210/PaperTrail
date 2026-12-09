@@ -23,10 +23,10 @@ Replace the example with the actual HTTPS origin. The generator rejects credenti
 `src/features/auth/oauthConfig.ts` defines the shared scope:
 
 ```text
-atproto repo:app.papertrail.like repo:app.papertrail.paper blob:application/pdf repo:app.bsky.feed.post?action=create
+atproto repo:app.papertrail.like repo:app.papertrail.bookmark repo:app.papertrail.paper repo:app.papertrail.discussion.post?action=create blob:application/pdf repo:app.bsky.feed.post?action=create
 ```
 
-The scope grants identity access, writes to the like and paper collections, PDF blob uploads, and creation of Bluesky feed posts. It does not grant PDS bookmark or discussion writes. Users authorized before the relevant publishing or sharing permission was added must sign out and sign in again. Confirm the candidate paper collection's namespace before publishing actual research content; see [Publishing](publishing.md#record-schema-and-namespace).
+The scope grants identity access, writes to the like, bookmark and paper collections, PDF blob uploads, and creation of Bluesky feed posts and Reading Room discussion posts. Discussion permission is create-only; replies and edit/delete features are separate work. Regenerate HTTPS deployment metadata and sign out and sign in again to authorize newly added permissions. Public discussion reads omit account credentials. See [Reading Room development](reading-room-development.md) for behavior, retry limits and verification. Confirm the candidate collection namespace before publishing actual research content; see [Publishing](publishing.md#record-schema-and-namespace).
 
 See the [AT Protocol OAuth specification](https://atproto.com/specs/oauth) for metadata and redirect requirements.
 

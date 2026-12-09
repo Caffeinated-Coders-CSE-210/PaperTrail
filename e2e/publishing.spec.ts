@@ -3,6 +3,11 @@ import { readFileSync } from 'node:fs'
 import { gzipSync } from 'node:zlib'
 import { cidForRawBytes } from '@atproto/lex-data'
 
+// Public discussion now loads alongside publication details.
+test.beforeEach(async ({ page }) => {
+  await page.route('https://constellation.microcosm.blue/**', route => route.fulfill({ json: { records: [] } }))
+})
+
 const did = 'did:plc:aaaaaaaaaaaaaaaaaaaaaaaa'
 const bytes = readFileSync(new URL('../tests/reader/sample.pdf', import.meta.url))
 const pdfCid = (await cidForRawBytes(bytes)).toString()
